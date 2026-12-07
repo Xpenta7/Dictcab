@@ -1496,7 +1496,15 @@ let APP = {
             const empty = document.getElementById('table-empty-state');
             const filtered = getFilteredWords();
             tbody.innerHTML = '';
-            if (!filtered.length) { empty.classList.remove('hidden'); return; }
+            if (!filtered.length) {
+                const hasWords = APP.words.length > 0;
+                const emptyTitle = document.getElementById('table-empty-title');
+                const emptyHint = document.getElementById('table-empty-hint');
+                if (emptyTitle) emptyTitle.textContent = hasWords ? 'No words match your filters' : 'No words in system';
+                if (emptyHint) emptyHint.textContent = hasWords ? 'Clear or widen the Type / Source / Difficulty filters to see your words' : 'Start by clicking button "Add word" or use bulk import';
+                empty.classList.remove('hidden');
+                return;
+            }
             empty.classList.add('hidden');
             filtered.forEach(w => {
                 const tr = document.createElement('tr');

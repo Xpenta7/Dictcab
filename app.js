@@ -3222,6 +3222,15 @@ ${rule}` }
                     await pullFromSheet({ silent: true });
                 }
                 enterMainWorkspace();
+            } else if (APP.settings.gasUrl && !APP.words.length) {
+                // This build has no sign-in screen, so a brand-new device (a phone)
+                // starts signed out with no stored words and used to show an empty
+                // table forever. Connect to the shared sheet and pull instead.
+                APP.isLoggedIn = true;
+                APP.isOnlineMode = true;
+                showTopLoader();
+                await pullFromSheet({ silent: true });
+                enterMainWorkspace();
             }
         }
         document.addEventListener('DOMContentLoaded', init);

@@ -1,6 +1,12 @@
+// Deployment bound to the shared "Dictcab V2" workbook. Used as the default so a
+// new device (phone, fresh browser) pulls the same words with no manual setup.
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyPslgFStSgIj9-sqs-uqWhoyyVdZSaxPeTWQl79_FOK9gd0EV7EB0BW024QNb6YKgT/exec';
+// Older deployment stored on some devices; it is bound to a different workbook.
+const LEGACY_GAS_URL_MARKER = 'HOWq4OB0_u';
+
 let APP = {
             words: [],
-            settings: { username: 'Guest', systemName: 'Dictcab', gasUrl: '', theme: 'purple', typhoonApiKey: '', aiProvider: 'google' },
+            settings: { username: 'Guest', systemName: 'Dictcab', gasUrl: DEFAULT_GAS_URL, theme: 'purple', typhoonApiKey: '', aiProvider: 'google' },
             images: [],
             metadata: [],
             quizHistory: [],
@@ -317,6 +323,13 @@ let APP = {
                     APP.customThemes = APP.customThemes.slice(0, 3);
                     APP.isOnlineMode = parsed.isOnlineMode || false;
                     APP.isLoggedIn = parsed.isLoggedIn || false;
+                    // A device with no saved Sheet URL, or one still holding the old
+                    // misbound deployment, silently gets the known-good one. If it is
+                    // signed in but has no words yet, it connects so the table fills.
+                    if (!APP.settings.gasUrl || APP.settings.gasUrl.indexOf(LEGACY_GAS_URL_MARKER) !== -1) {
+                        APP.settings.gasUrl = DEFAULT_GAS_URL;
+                        if (APP.isLoggedIn && !APP.words.length) APP.isOnlineMode = true;
+                    }
                     APP.rememberLogin = parsed.rememberLogin !== false;
                     APP.lastSyncTime = parsed.lastSyncTime || APP.lastSyncTime;
                     APP.currentColorIndex = parsed.currentColorIndex || APP.currentColorIndex;

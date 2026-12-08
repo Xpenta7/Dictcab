@@ -662,6 +662,53 @@ let APP = {
             }
         }
 
+        const PRONUNCIATION_CACHE_KEY = 'dictcab_pronunciation_v1';
+        function readPronunciationCache(word) {
+            try {
+                const all = JSON.parse(localStorage.getItem(PRONUNCIATION_CACHE_KEY) || '{}');
+                const key = String(word || '').trim().toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(all, key)) return all[key];
+            } catch (_) {}
+            return null;
+        }
+        function writePronunciationCache(word, value) {
+            try {
+                const all = JSON.parse(localStorage.getItem(PRONUNCIATION_CACHE_KEY) || '{}');
+                all[String(word || '').trim().toLowerCase()] = value || '';
+                const keys = Object.keys(all);
+                if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(k => delete all[k]);
+                localStorage.setItem(PRONUNCIATION_CACHE_KEY, JSON.stringify(all));
+            } catch (_) {}
+        }
+        async function fetchPronunciation(word) {
+            const key = String(word || '').trim();
+            if (!key) return '';
+            const cached = readPronunciationCache(key);
+            if (cached !== null) return cached;
+            try {
+                const resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(key.toLowerCase()));
+                if (!resp.ok) { writePronunciationCache(key, ''); return ''; }
+                const data = await resp.json();
+                let pron = '';
+                if (Array.isArray(data)) {
+                    for (const entry of data) {
+                        if (Array.isArray(entry && entry.phonetics)) {
+                            for (const p of entry.phonetics) {
+                                if (p && p.text) { pron = p.text; break; }
+                            }
+                        }
+                        if (!pron && entry && entry.phonetic) pron = entry.phonetic;
+                        if (pron) break;
+                    }
+                }
+                writePronunciationCache(key, pron);
+                return pron;
+            } catch (_) {
+                writePronunciationCache(key, '');
+                return '';
+            }
+        }
+
         function speakTableWord(word) {
             if (word && window.speechSynthesis) {
                 speechSynthesis.cancel();
@@ -2418,6 +2465,8 @@ ${rule}` }
             void quizCard.offsetHeight;
             quizCard.classList.remove('no-transition');
             document.getElementById('card-front-english').textContent = c.English;
+            const pronEl = document.getElementById('card-pronunciation');
+            if (pronEl) pronEl.textContent = '';
             document.getElementById('card-front-type').textContent = c.Type;
             document.getElementById('card-front-type').className =
                 'px-2.5 py-1 text-[10px] rounded-lg font-semibold uppercase tracking-wider ' + (POS_COLORS[c.Type] ||
@@ -2430,6 +2479,14 @@ ${rule}` }
             renderQuizOptions(c);
             APP.quizSession.isFlipped = false;
             renderQuizProgressBar();
+            // Auto-speak the word when a new flash card appears.
+            setTimeout(() => { try { speakWord(); } catch (_) {} }, 150);
+            // Fetch and show pronunciation (IPA) for the current word.
+            const wordForPron = c.English;
+            fetchPronunciation(wordForPron).then(pron => {
+                const el = document.getElementById('card-pronunciation');
+                if (el && document.getElementById('card-front-english')?.textContent === wordForPron) el.textContent = pron || '';
+            });
         }
 
         function renderQuizOptions(card) {

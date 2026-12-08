@@ -601,9 +601,9 @@ let APP = {
                     `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=th&dt=t&q=${encodeURIComponent(word)}`
                     );
                 const data = await resp.json();
-                if (data && data[0] && data[0][0] && data[0][0][0]) return { thai: data[0][0][0], pos: autoDetectPOS(word) };
+                if (data && data[0] && data[0][0] && data[0][0][0]) return { thai: data[0][0][0], pos: (await fetchPOS(word)) || autoDetectPOS(word) };
             } catch (e) { console.warn('Google translate failed', e); }
-            return { thai: word, pos: autoDetectPOS(word) };
+            return { thai: word, pos: (await fetchPOS(word)) || autoDetectPOS(word) };
         }
 
         async function translateWithTyphoon(word) {
@@ -709,6 +709,60 @@ let APP = {
                 return pron;
             } catch (_) {
                 writePronunciationCache(key, '');
+                return '';
+            }
+        }
+
+        const POS_CACHE_KEY = 'dictcab_pos_v1';
+        function readPOSCache(word) {
+            try {
+                const all = JSON.parse(localStorage.getItem(POS_CACHE_KEY) || '{}');
+                const key = String(word || '').trim().toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(all, key)) return all[key];
+            } catch (_) {}
+            return null;
+        }
+        function writePOSCache(word, value) {
+            try {
+                const all = JSON.parse(localStorage.getItem(POS_CACHE_KEY) || '{}');
+                all[String(word || '').trim().toLowerCase()] = value || '';
+                const keys = Object.keys(all);
+                if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(k => delete all[k]);
+                localStorage.setItem(POS_CACHE_KEY, JSON.stringify(all));
+            } catch (_) {}
+        }
+        async function fetchPOS(word) {
+            const key = String(word || '').trim();
+            if (!key) return '';
+            const cached = readPOSCache(key);
+            if (cached !== null) return cached;
+            try {
+                let resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(key.toLowerCase()));
+                if (!resp.ok && key.includes(' ')) {
+                    const first = key.split(/\s+/)[0];
+                    if (first && first !== key) resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(first.toLowerCase()));
+                }
+                if (!resp.ok) { writePOSCache(key, ''); return ''; }
+                const data = await resp.json();
+                let pos = '';
+                if (Array.isArray(data)) {
+                    for (const entry of data) {
+                        if (Array.isArray(entry && entry.meanings)) {
+                            for (const m of entry.meanings) {
+                                const p = String(m && m.partOfSpeech || '').toLowerCase();
+                                if (p === 'noun') { pos = 'Noun'; break; }
+                                if (p === 'verb') { pos = 'Verb'; break; }
+                                if (p === 'adjective') { pos = 'Adjective'; break; }
+                                if (p === 'adverb') { pos = 'Adverb'; break; }
+                            }
+                        }
+                        if (pos) break;
+                    }
+                }
+                writePOSCache(key, pos);
+                return pos;
+            } catch (_) {
+                writePOSCache(key, '');
                 return '';
             }
         }
@@ -1804,6 +1858,7 @@ let APP = {
                 existing.Difficulty = autoDetectCEFR(english);
                 const ftExisting = document.getElementById('form-type');
                 existing.Type = (ftExisting && ftExisting.dataset.manual === 'true') ? (ftExisting.value || autoDetectPOS(english)) : autoDetectPOS(english);
+                fetchPOS(english).then(p => { if (p && existing) { existing.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {});
                 existing.Source = document.getElementById('form-source').value || existing.Source;
                 const sn = document.getElementById('form-sourcename').value.trim();
                 if (sn) existing.SourceName = sn;
@@ -1827,11 +1882,15 @@ let APP = {
                 Difficulty: autoDetectCEFR(english),
                 Status: 'active'
             };
-            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); const ft2=document.getElementById('form-type'); w.Type = (ft2 && ft2.dataset.manual==='true') ? (ft2.value || autoDetectPOS(english)) : autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); } } else APP.words.push({
+            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); const ft2=document.getElementById('form-type'); w.Type = (ft2 && ft2.dataset.manual==='true') ? (ft2.value || autoDetectPOS(english)) : autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); fetchPOS(english).then(p => { if (p && w) { w.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {}); } } else {
+                APP.words.push({
                 id: generateId(),
                 Color: getNextColor(),
                 Date: getTodayDate(),
                 ...data });
+                const addedWord = APP.words[APP.words.length - 1];
+                fetchPOS(english).then(p => { if (p && addedWord) { addedWord.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {});
+            }
             saveToStorage();
             autoCoverForNewSource(data.Source, data.SourceName);
             closeWordModal();
@@ -1885,7 +1944,7 @@ let APP = {
                     existing.Difficulty = autoDetectCEFR(existing.English);
                     if (sourceName) existing.SourceName = sourceName;
                 } else APP
-                    .words.push({ id: generateId(), English: word, Thai: result.thai, Type: result.pos || autoDetectPOS(word), Frequency: 1,
+                    .words.push({ id: generateId(), English: word, Thai: result.thai, Type: result.pos || (await fetchPOS(word)) || autoDetectPOS(word), Frequency: 1,
                         Source: source, SourceName: sourceName, Color: getNextColor(), Date: getTodayDate(),
                         Status: 'active', AiExplanation: result.explanation || '', ExampleSentence: result.example || '',
                         Difficulty: autoDetectCEFR(word) });

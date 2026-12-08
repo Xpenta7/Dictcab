@@ -1597,7 +1597,9 @@ let APP = {
                 const frequentMatches = frequentMin ? normalizeFrequency(w.Frequency) >= frequentMin : true;
                 const searchMatches = !query || APP.activeFilterFields.some(field => {
                     const value = getFieldValue(w, field).toString().toLowerCase();
-                    return value.includes(query);
+                    if (value === query) return true;
+                    // Match whole words only, not partial substrings.
+                    return value.split(/[^\p{L}\p{N}]+/u).some(token => token === query);
                 });
                 return typeMatches && sourceMatches && difficultyMatches && quizResultMatches && frequentMatches && searchMatches;
             });

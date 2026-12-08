@@ -713,7 +713,7 @@ let APP = {
             }
         }
 
-        const POS_CACHE_KEY = 'dictcab_pos_v1';
+        const POS_CACHE_KEY = 'dictcab_pos_v2';
         function readPOSCache(word) {
             try {
                 const all = JSON.parse(localStorage.getItem(POS_CACHE_KEY) || '{}');
@@ -736,6 +736,30 @@ let APP = {
             if (!key) return '';
             const cached = readPOSCache(key);
             if (cached !== null) return cached;
+            // Prefer Datamuse (Google Books Ngrams frequency) for primary part of speech.
+            try {
+                const resp = await fetch('https://api.datamuse.com/words?sp=' + encodeURIComponent(key.toLowerCase()) + '&md=pf&max=1');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data) && data.length) {
+                        const tags = Array.isArray(data[0].tags) ? data[0].tags : [];
+                        let pos = '';
+                        for (const tag of tags) {
+                            if (tag === 'v') { pos = 'Verb'; break; }
+                            if (tag === 'n') { pos = 'Noun'; break; }
+                            if (tag === 'adj') { pos = 'Adjective'; break; }
+                            if (tag === 'adv') { pos = 'Adverb'; break; }
+                        }
+                        if (pos) {
+                            // Respect a strong heuristic hint when Datamuse is ambiguous.
+                            if (hint && hint !== 'Noun' && tags.includes(hint === 'Verb' ? 'v' : hint === 'Adjective' ? 'adj' : hint === 'Adverb' ? 'adv' : 'n')) pos = hint;
+                            writePOSCache(key, pos);
+                            return pos;
+                        }
+                    }
+                }
+            } catch (_) {}
+            // Fallback to dictionary API.
             try {
                 let resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(key.toLowerCase()));
                 if (!resp.ok && key.includes(' ')) {
@@ -759,18 +783,16 @@ let APP = {
                     }
                 }
                 let pos = '';
-                // Prefer the heuristic hint when the dictionary supports it.
                 if (hint && found.has(hint)) pos = hint;
                 else if (found.size === 1) pos = [...found][0];
-                else if (found.has('Verb') && !found.has('Noun')) pos = 'Verb';
-                else if (found.has('Adjective') && !found.has('Noun')) pos = 'Adjective';
-                else if (found.has('Adverb') && !found.has('Noun')) pos = 'Adverb';
                 else if (found.size) pos = [...found][0];
+                if (!pos) pos = hint || 'Noun';
                 writePOSCache(key, pos);
                 return pos;
             } catch (_) {
-                writePOSCache(key, '');
-                return '';
+                const fallback = hint || 'Noun';
+                writePOSCache(key, fallback);
+                return fallback;
             }
         }
 

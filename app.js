@@ -662,7 +662,7 @@ let APP = {
             }
         }
 
-        const PRONUNCIATION_CACHE_KEY = 'dictcab_pronunciation_v1';
+        const PRONUNCIATION_CACHE_KEY = 'dictcab_pronunciation_v2';
         function readPronunciationCache(word) {
             try {
                 const all = JSON.parse(localStorage.getItem(PRONUNCIATION_CACHE_KEY) || '{}');

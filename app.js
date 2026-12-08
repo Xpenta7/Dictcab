@@ -532,7 +532,7 @@ let APP = {
         function getTodayDate() { const d = new Date(); return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2,
                 '0') + '/' + String(d.getDate()).padStart(2, '0'); }
 
-        function autoDetectPOS(word) { const w = word.trim().toLowerCase(); if (/^(be|being|been|is|am|are|was|were|have|has|had|do|does|did|shall|will|should|would|may|might|must|can|could|go|come|make|take|get|give|put|run|walk|say|tell|speak|talk|see|look|hear|listen|know|think|feel|want|need|like|love|hate|eat|drink|sleep|read|write|sing|dance|play|work|study|learn|teach|buy|sell|open|close|start|stop|begin|end|live|die|kill|help|call|send|bring|find|lose|win)$/.test(w)) return 'Verb'; if (/^(beautiful|ugly|big|small|tall|short|long|high|low|fast|slow|hot|cold|warm|cool|good|bad|great|nice|kind|mean|happy|sad|angry|calm|brave|smart|clever|wise|stupid|rich|poor|young|old|new|fresh|clean|dirty|easy|hard|simple|complex|strong|weak|bright|dark|light|heavy|soft|hard|quiet|loud|sweet|sour|bitter)$/.test(w)) return 'Adjective'; if (/^(quickly|slowly|carefully|easily|happily|sadly|angrily|calmly|bravely|wisely|badly|well|often|always|never|sometimes|usually|rarely|very|quite|too|so|just|only|now|then|here|there)$/.test(w)) return 'Adverb'; if (/^(cat|dog|house|car|book|tree|flower|water|fire|earth|air|sun|moon|star|sky|sea|river|mountain|bird|fish|food|music|time|day|night|year|man|woman|child|friend|family|love|life|world|city|country|school|teacher|student|computer|phone|table|chair|door|window|road|street|garden|park|hospital|doctor|nurse|police|king|queen|war|peace|art|science|history|language|word|name|number|color|shape|size|price|money|gold|silver)$/.test(w)) return 'Noun'; if (/ly$/.test(w)) return 'Adverb'; return 'Noun'; }
+        function autoDetectPOS(word) { const w = String(word || '').trim().toLowerCase(); if (!w) return 'Noun'; if (/^(be|being|been|is|am|are|was|were|have|has|had|do|does|did|shall|will|should|would|may|might|must|can|could|go|come|make|take|get|give|put|run|walk|say|tell|speak|talk|see|look|hear|listen|know|think|feel|want|need|like|love|hate|eat|drink|sleep|read|write|sing|dance|play|work|study|learn|teach|buy|sell|open|close|start|stop|begin|end|live|die|kill|help|call|send|bring|find|lose|win|become|begin|bring|build|buy|catch|choose|come|do|draw|drink|drive|eat|fall|feel|find|fly|forget|get|give|go|grow|have|hear|hold|keep|know|learn|leave|let|lose|make|mean|meet|pay|put|read|run|say|see|seem|send|set|show|sing|sit|sleep|speak|spend|stand|take|teach|tell|think|throw|understand|wake|wear|win|write)$/.test(w)) return 'Verb'; if (/^(beautiful|ugly|big|small|tall|short|long|high|low|fast|slow|hot|cold|warm|cool|good|bad|great|nice|kind|mean|happy|sad|angry|calm|brave|smart|clever|wise|stupid|rich|poor|young|old|new|fresh|clean|dirty|easy|hard|simple|complex|strong|weak|bright|dark|light|heavy|soft|quiet|loud|sweet|sour|bitter|important|possible|different|same|able|available|certain|clear|common|full|sure|true|false|real|right|wrong)$/.test(w)) return 'Adjective'; if (/ly$/.test(w) && !/(family|holy|jelly)$/.test(w)) return 'Adverb'; if (/(tion|sion|ment|ness|ity|ship|hood|ance|ence)$/.test(w)) return 'Noun'; if (/(able|ible|ful|less|ous|ive|ic|al|ary|ory|y)$/.test(w) && !/(ly)$/.test(w)) return 'Adjective'; return 'Noun'; }
 
         const CEFR_WORDS = {
             A1: new Set(('a an the and or but if so to of in on at for with from by as is am are was were be been being have has had do does did can could will would shall should may might must this that these those i you he she it we they me my your his her its our their not no yes very too also just only here there now then today tomorrow yesterday one two three four five six seven eight nine ten red blue green black white big small good bad new old hot cold warm cool fast slow happy sad angry hungry thirsty tired easy hard long short high low young rich poor clean dirty open close start stop go come get make take give see look know think want need like love help work play read write speak listen walk run sit stand buy sell pay sleep live die eat drink cat dog house car book water food time day night man woman boy girl child friend family school teacher student phone name number color word music movie game').split(/\s+/)),
@@ -1247,7 +1247,7 @@ let APP = {
             document.getElementById('main-workspace').classList.remove('hidden');
             document.getElementById('display-sysname').textContent = APP.settings.systemName;
             const displayUserNav = document.getElementById('display-username');
-            if (displayUserNav) displayUserNav.innerHTML = 'Pick Up Vocab,<br>Fast Track To LEVEL UP!';
+            if (displayUserNav) displayUserNav.innerHTML = 'Pick Up Vocab,<wbr> Fast Track To LEVEL UP!';
             // Gemini API removed; using Google Translate only
             document.getElementById('settings-gas-url').value = APP.settings.gasUrl || '';
             document.getElementById('settings-username').value = APP.settings.username || '';
@@ -1763,7 +1763,7 @@ let APP = {
             document.getElementById('form-source').value = w.Source || 'General';
             document.getElementById('form-sourcename').value = w.SourceName || '';
             const ft = document.getElementById('form-type');
-            if (ft) ft.value = w.Type || autoDetectPOS(w.English || '');
+            if (ft) { ft.dataset.manual = 'false'; ft.value = w.Type || autoDetectPOS(w.English || ''); }
             setExtendedWordFields(w);
             document.getElementById('word-modal-title').textContent = 'Edit word';
             document.getElementById('word-form-modal').classList.remove('hidden');
@@ -1783,7 +1783,7 @@ let APP = {
             document.getElementById('form-source').value = defaults.source || 'General';
             document.getElementById('form-sourcename').value = defaults.sourceName || '';
             const ft2 = document.getElementById('form-type');
-            if (ft2) ft2.value = 'Noun';
+            if (ft2) { ft2.dataset.manual = 'false'; ft2.value = 'Noun'; }
             setExtendedWordFields({});
             document.getElementById('word-modal-title').textContent = 'Add new word';
             document.getElementById('word-form-modal').classList.remove('hidden');
@@ -1802,7 +1802,8 @@ let APP = {
                 existing.Frequency = normalizeFrequency(existing.Frequency) + 1;
                 existing.Thai = thai || existing.Thai;
                 existing.Difficulty = autoDetectCEFR(english);
-                existing.Type = document.getElementById('form-type')?.value || autoDetectPOS(english);
+                const ftExisting = document.getElementById('form-type');
+                existing.Type = (ftExisting && ftExisting.dataset.manual === 'true') ? (ftExisting.value || autoDetectPOS(english)) : autoDetectPOS(english);
                 existing.Source = document.getElementById('form-source').value || existing.Source;
                 const sn = document.getElementById('form-sourcename').value.trim();
                 if (sn) existing.SourceName = sn;
@@ -1817,7 +1818,7 @@ let APP = {
             const data = {
                 English: english,
                 Thai: thai,
-                Type: document.getElementById('form-type')?.value || autoDetectPOS(english),
+                Type: (function(){const ft=document.getElementById('form-type'); return (ft && ft.dataset.manual==='true') ? (ft.value || autoDetectPOS(english)) : autoDetectPOS(english);})(),
                 Frequency: normalizeFrequency(document.getElementById('form-frequency').value),
                 Source: document.getElementById('form-source').value,
                 SourceName: document.getElementById('form-sourcename').value.trim(),
@@ -1826,7 +1827,7 @@ let APP = {
                 Difficulty: autoDetectCEFR(english),
                 Status: 'active'
             };
-            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); w.Type = document.getElementById('form-type')?.value || autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); } } else APP.words.push({
+            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); const ft2=document.getElementById('form-type'); w.Type = (ft2 && ft2.dataset.manual==='true') ? (ft2.value || autoDetectPOS(english)) : autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); } } else APP.words.push({
                 id: generateId(),
                 Color: getNextColor(),
                 Date: getTodayDate(),
@@ -3091,7 +3092,7 @@ ${rule}` }
                 }
                 if (d && d.images) APP.images = d.images;
                 if (d && d.metadata) APP.metadata = d.metadata;
-                if (d && d.quizHistory) APP.quizHistory = d.quizHistory;
+                if (Array.isArray(d && d.quizHistory) && d.quizHistory.length) APP.quizHistory = d.quizHistory;
                 APP.lastSyncTime = new Date().toLocaleString('en-US');
                 APP.isOnlineMode = true;
                 updateStatusLabel();
@@ -3292,7 +3293,7 @@ ${rule}` }
             if (settingsGasInput) settingsGasInput.value = APP.settings.gasUrl || '';
             if (settingsUsernameInput) settingsUsernameInput.value = APP.settings.username || '';
             const displayUser = document.getElementById('display-username');
-            if (displayUser) displayUser.innerHTML = 'Pick Up Vocab,<br>Fast Track To LEVEL UP!';
+            if (displayUser) displayUser.innerHTML = 'Pick Up Vocab,<wbr> Fast Track To LEVEL UP!';
             const displaySys = document.getElementById('display-sysname');
             if (displaySys) displaySys.textContent = APP.settings.systemName || 'Dictcab';
             const typhoonInput = document.getElementById('settings-typhoon-api-key');

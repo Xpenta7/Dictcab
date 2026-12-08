@@ -219,7 +219,7 @@ let APP = {
                 retranslateWord, editWord, deleteWord, showQuickAddModal, closeWordModal, saveWordForm,
                 triggerBulkDelete, openBulkEditModal, closeBulkEditModal, applyBulkEditValues,
                 openBulkImportModal, closeBulkImportModal, processBulkImport, handleImportFile, resetQuizUI,
-                startVocabularyQuiz, flipActiveQuizCard, nextQuizCard, prevQuizCard, recordQuizAnswer,
+                startVocabularyQuiz, startWrongAgainQuiz, flipActiveQuizCard, nextQuizCard, prevQuizCard, recordQuizAnswer,
                 quickVocabularyQuiz, saveQuizSetupPrefs, toggleQuizTypeAll, toggleQuizSourceAll, toggleQuizSourceNameAll, syncQuizAllStates,
                 clearQuizHistory, switchMediaGroupFilter, openMediaDetailFromPayload, autoSearchMediaCover,
                 closeMediaDetailModal, updateMediaSourceType, saveMediaSourceName, saveMediaImageUrl,
@@ -260,7 +260,7 @@ let APP = {
             });
             document.addEventListener('keydown', handleQuizShortcuts);
             document.addEventListener('change', function(e) {
-                if (e.target.matches('.quiz-type-cb,.quiz-source-cb,.quiz-source-name-cb,#quiz-limit-text,#quiz-limit-slider,#quiz-difficulty-select,#quiz-use-wrong-history,#quiz-frequent-threshold,#quiz-exclude-right-history')) { syncQuizAllStates(); saveQuizSetupPrefs(); }
+                if (e.target.matches('.quiz-type-cb,.quiz-source-cb,.quiz-source-name-cb,#quiz-limit-text,#quiz-limit-slider,#quiz-difficulty-select,#quiz-use-wrong-history,#quiz-frequent-threshold,#quiz-exclude-right-history,#quiz-only-wrong')) { syncQuizAllStates(); saveQuizSetupPrefs(); }
             });
         }
 
@@ -1467,7 +1467,8 @@ let APP = {
                 difficulty: document.getElementById('quiz-difficulty-select')?.value || 'Normal',
                 useWrongHistory: document.getElementById('quiz-use-wrong-history')?.checked !== false,
                 frequentThreshold: document.getElementById('quiz-frequent-threshold')?.value || '1',
-                excludeRightHistory: document.getElementById('quiz-exclude-right-history')?.checked !== false
+                excludeRightHistory: document.getElementById('quiz-exclude-right-history')?.checked !== false,
+                onlyWrong: document.getElementById('quiz-only-wrong')?.checked === true
             };
             localStorage.setItem('dictcab_quiz_setup', JSON.stringify(pref));
         }
@@ -1488,6 +1489,8 @@ let APP = {
             if (selFreq && pref.frequentThreshold) selFreq.value = pref.frequentThreshold;
             const cbExclude = document.getElementById('quiz-exclude-right-history');
             if (cbExclude) cbExclude.checked = pref.excludeRightHistory !== false;
+            const cbOnlyWrong = document.getElementById('quiz-only-wrong');
+            if (cbOnlyWrong) cbOnlyWrong.checked = pref.onlyWrong === true;
             document.querySelectorAll('.quiz-source-name-cb').forEach(c => c.checked = !Array.isArray(pref.sourceNames) || !pref.sourceNames.length || pref.sourceNames.includes(c.value));
             syncQuizAllStates();
         }
@@ -1755,6 +1758,8 @@ let APP = {
             document.getElementById('form-frequency').value = normalizeFrequency(w.Frequency);
             document.getElementById('form-source').value = w.Source || 'General';
             document.getElementById('form-sourcename').value = w.SourceName || '';
+            const ft = document.getElementById('form-type');
+            if (ft) ft.value = w.Type || autoDetectPOS(w.English || '');
             setExtendedWordFields(w);
             document.getElementById('word-modal-title').textContent = 'Edit word';
             document.getElementById('word-form-modal').classList.remove('hidden');
@@ -1773,6 +1778,8 @@ let APP = {
             document.getElementById('form-frequency').value = 1;
             document.getElementById('form-source').value = defaults.source || 'General';
             document.getElementById('form-sourcename').value = defaults.sourceName || '';
+            const ft2 = document.getElementById('form-type');
+            if (ft2) ft2.value = 'Noun';
             setExtendedWordFields({});
             document.getElementById('word-modal-title').textContent = 'Add new word';
             document.getElementById('word-form-modal').classList.remove('hidden');
@@ -1791,6 +1798,7 @@ let APP = {
                 existing.Frequency = normalizeFrequency(existing.Frequency) + 1;
                 existing.Thai = thai || existing.Thai;
                 existing.Difficulty = autoDetectCEFR(english);
+                existing.Type = document.getElementById('form-type')?.value || autoDetectPOS(english);
                 existing.Source = document.getElementById('form-source').value || existing.Source;
                 const sn = document.getElementById('form-sourcename').value.trim();
                 if (sn) existing.SourceName = sn;
@@ -1805,7 +1813,7 @@ let APP = {
             const data = {
                 English: english,
                 Thai: thai,
-                Type: autoDetectPOS(english),
+                Type: document.getElementById('form-type')?.value || autoDetectPOS(english),
                 Frequency: normalizeFrequency(document.getElementById('form-frequency').value),
                 Source: document.getElementById('form-source').value,
                 SourceName: document.getElementById('form-sourcename').value.trim(),
@@ -1814,7 +1822,7 @@ let APP = {
                 Difficulty: autoDetectCEFR(english),
                 Status: 'active'
             };
-            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); w.Type = autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); } } else APP.words.push({
+            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); w.Type = document.getElementById('form-type')?.value || autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); } } else APP.words.push({
                 id: generateId(),
                 Color: getNextColor(),
                 Date: getTodayDate(),
@@ -2433,12 +2441,22 @@ ${rule}` }
             let pool = APP.words.filter(w => types.includes(w.Type) && sources.includes(w.Source));
             if (sourceNames.length) pool = pool.filter(w => sourceNames.includes(w.SourceName));
             if (difficulty && difficulty !== 'All') pool = pool.filter(w => (w.Difficulty || 'A1') === difficulty);
+            const onlyWrongCb = document.getElementById('quiz-only-wrong');
+            const onlyWrong = APP._retryWrong || (onlyWrongCb && onlyWrongCb.checked);
+            APP._retryWrong = false;
+            if (onlyWrong) {
+                const wrongIds = new Set(APP._lastQuizWrongWords || []);
+                pool = pool.filter(w => wrongIds.has(w.id || w.English) || (Number(w.WrongCount || 0) > Number(w.CorrectCount || 0)));
+                if (!pool.length) pool = APP.words.filter(w => (Number(w.WrongCount || 0) > 0));
+            }
             if (!pool.length) { showNotice('No words match selected filters', 'error'); return; }
             pool = shuffleArray(pool).slice(0, quick ? Math.min(limit, pool.length) : limit);
             showNotice('Preparing options Quiz...', 'info');
+            showTopLoader();
             let cards;
             try { cards = await prepareQuizCards(pool, difficulty); }
-            catch (e) { showNotice(`Quiz Option Failed: ${e.message || 'AI Failed to create options'}`, 'error', 7000); return; }
+            catch (e) { hideTopLoader(); showNotice(`Quiz Option Failed: ${e.message || 'AI Failed to create options'}`, 'error', 7000); return; }
+            hideTopLoader();
             APP.quizSession = { cards, currentIndex: 0, answeredIndices: new Set(), answerResults: {}, selectedAnswers: {}, correctCount: 0, isFlipped: false, isAnimating: false,
                 isActive: true, difficulty };
             document.getElementById('quiz-setup-container').style.display = 'none';
@@ -2572,7 +2590,17 @@ ${rule}` }
                 total: APP.quizSession.cards.length, percent: Math.round(APP.quizSession.correctCount / APP.quizSession
                     .cards.length * 100), details: APP.quizSession.cards.map((c, i) => ({ word: c.English, result: APP
                         .quizSession.answerResults[i] ? 'correct' : 'incorrect' })) });
+            APP._lastQuizWrongWords = APP.quizSession.cards.filter((c, i) => !APP.quizSession.answerResults[i]).map(c => c.id || c.English);
             saveToStorage();
+            try { renderHistoryTable(); } catch (_) {}
+            try { autoSyncToServer(); } catch (_) {}
+        }
+
+        function startWrongAgainQuiz() {
+            APP._retryWrong = true;
+            const cb = document.getElementById('quiz-only-wrong');
+            if (cb) cb.checked = true;
+            try { startVocabularyQuiz(); } catch (e) { APP._retryWrong = false; showNotice('Cannot start quiz', 'error'); }
         }
 
         function renderHistoryTable() {
@@ -3260,7 +3288,7 @@ ${rule}` }
             if (settingsGasInput) settingsGasInput.value = APP.settings.gasUrl || '';
             if (settingsUsernameInput) settingsUsernameInput.value = APP.settings.username || '';
             const displayUser = document.getElementById('display-username');
-            if (displayUser) displayUser.textContent = 'Pick Up Vocab, Fast Track To LEVEL UP!';
+            if (displayUser) displayUser.innerHTML = 'Pick Up Vocab,<br>Fast Track To LEVEL UP!';
             const displaySys = document.getElementById('display-sysname');
             if (displaySys) displaySys.textContent = APP.settings.systemName || 'Dictcab';
             const typhoonInput = document.getElementById('settings-typhoon-api-key');

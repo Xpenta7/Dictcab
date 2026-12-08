@@ -686,7 +686,11 @@ let APP = {
             const cached = readPronunciationCache(key);
             if (cached !== null) return cached;
             try {
-                const resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(key.toLowerCase()));
+                let resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(key.toLowerCase()));
+                if (!resp.ok && key.includes(' ')) {
+                    const first = key.split(/\s+/)[0];
+                    if (first && first !== key) resp = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(first.toLowerCase()));
+                }
                 if (!resp.ok) { writePronunciationCache(key, ''); return ''; }
                 const data = await resp.json();
                 let pron = '';

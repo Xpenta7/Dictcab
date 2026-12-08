@@ -1243,7 +1243,7 @@ let APP = {
             document.getElementById('main-workspace').classList.remove('hidden');
             document.getElementById('display-sysname').textContent = APP.settings.systemName;
             const displayUserNav = document.getElementById('display-username');
-            if (displayUserNav) displayUserNav.textContent = 'Pick Up Vocab, Fast Track To LEVEL UP!';
+            if (displayUserNav) displayUserNav.innerHTML = 'Pick Up Vocab,<br>Fast Track To LEVEL UP!';
             // Gemini API removed; using Google Translate only
             document.getElementById('settings-gas-url').value = APP.settings.gasUrl || '';
             document.getElementById('settings-username').value = APP.settings.username || '';

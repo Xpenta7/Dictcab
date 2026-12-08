@@ -32,8 +32,8 @@ let APP = {
                 { key: 'QuizResult', label: 'Quiz result', icon: 'check-circle', type: 'text' },
                 { key: 'Date', label: 'Date', icon: 'calendar', type: 'text' }
             ],
-            sortCriteria: ['English'],
-            sortOrders: { English: 'asc', Thai: 'asc', Type: 'asc', Source: 'asc', Frequency: 'asc', Date: 'asc' },
+            sortCriteria: ['English', 'Type'],
+            sortOrders: { English: 'asc', Type: 'asc', Thai: 'asc', Source: 'asc', Frequency: 'asc', Date: 'asc' },
             filterFields: [
                 { key: 'English', label: 'Vocabulary', icon: 'type' },
                 { key: 'Thai', label: 'Translation', icon: 'book-open' },

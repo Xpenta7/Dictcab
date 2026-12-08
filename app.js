@@ -1904,7 +1904,7 @@ let APP = {
             const data = {
                 English: english,
                 Thai: thai,
-                Type: (function(){const ft=document.getElementById('form-type'); return (ft && ft.dataset.manual==='true') ? (ft.value || autoDetectPOS(english)) : autoDetectPOS(english);})(),
+                Type: document.getElementById('form-type')?.value || autoDetectPOS(english),
                 Frequency: normalizeFrequency(document.getElementById('form-frequency').value),
                 Source: document.getElementById('form-source').value,
                 SourceName: document.getElementById('form-sourcename').value.trim(),
@@ -1913,7 +1913,7 @@ let APP = {
                 Difficulty: autoDetectCEFR(english),
                 Status: 'active'
             };
-            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); const ft2=document.getElementById('form-type'); w.Type = (ft2 && ft2.dataset.manual==='true') ? (ft2.value || autoDetectPOS(english)) : autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); fetchPOS(english, autoDetectPOS(english)).then(p => { if (p && w) { w.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {}); } } else {
+            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); w.Type = ft2.value || autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); fetchPOS(english, autoDetectPOS(english)).then(p => { if (p && w) { w.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {}); } } else {
                 APP.words.push({
                 id: generateId(),
                 Color: getNextColor(),

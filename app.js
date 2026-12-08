@@ -532,7 +532,7 @@ let APP = {
         function getTodayDate() { const d = new Date(); return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2,
                 '0') + '/' + String(d.getDate()).padStart(2, '0'); }
 
-        function autoDetectPOS(word) { const w = String(word || '').trim().toLowerCase(); if (!w) return 'Noun'; if (/^(be|being|been|is|am|are|was|were|have|has|had|do|does|did|shall|will|should|would|may|might|must|can|could|go|come|make|take|get|give|put|run|walk|say|tell|speak|talk|see|look|hear|listen|know|think|feel|want|need|like|love|hate|eat|drink|sleep|read|write|sing|dance|play|work|study|learn|teach|buy|sell|open|close|start|stop|begin|end|live|die|kill|help|call|send|bring|find|lose|win|become|begin|bring|build|buy|catch|choose|come|do|draw|drink|drive|eat|fall|feel|find|fly|forget|get|give|go|grow|have|hear|hold|keep|know|learn|leave|let|lose|make|mean|meet|pay|put|read|run|say|see|seem|send|set|show|sing|sit|sleep|speak|spend|stand|take|teach|tell|think|throw|understand|wake|wear|win|write)$/.test(w)) return 'Verb'; if (/^(beautiful|ugly|big|small|tall|short|long|high|low|fast|slow|hot|cold|warm|cool|good|bad|great|nice|kind|mean|happy|sad|angry|calm|brave|smart|clever|wise|stupid|rich|poor|young|old|new|fresh|clean|dirty|easy|hard|simple|complex|strong|weak|bright|dark|light|heavy|soft|quiet|loud|sweet|sour|bitter|important|possible|different|same|able|available|certain|clear|common|full|sure|true|false|real|right|wrong)$/.test(w)) return 'Adjective'; if (/ly$/.test(w) && !/(family|holy|jelly)$/.test(w)) return 'Adverb'; if (/(tion|sion|ment|ness|ity|ship|hood|ance|ence)$/.test(w)) return 'Noun'; if (/(able|ible|ful|less|ous|ive|ic|al|ary|ory|y)$/.test(w) && !/(ly)$/.test(w)) return 'Adjective'; return 'Noun'; }
+        function autoDetectPOS(word) { const w = String(word || '').trim().toLowerCase(); if (!w) return 'Noun'; if (/^(be|being|been|is|am|are|was|were|have|has|had|do|does|did|shall|will|should|would|may|might|must|can|could|go|come|make|take|get|give|put|run|walk|say|tell|speak|talk|see|look|hear|listen|know|think|feel|want|need|like|love|hate|eat|drink|sleep|read|write|sing|dance|play|work|study|learn|teach|buy|sell|open|close|start|stop|begin|end|live|die|kill|help|call|send|bring|find|lose|win|become|begin|bring|build|buy|catch|choose|come|do|draw|drink|drive|eat|fall|feel|find|fly|forget|get|give|go|grow|have|hear|hold|keep|know|learn|leave|let|lose|make|mean|meet|pay|put|read|run|say|see|seem|send|set|show|sing|sit|sleep|speak|spend|stand|take|teach|tell|think|throw|understand|wake|wear|win|write)$/.test(w)) return 'Verb'; if (/^(beautiful|ugly|big|small|tall|short|long|high|low|fast|slow|hot|cold|warm|cool|good|bad|great|nice|kind|mean|happy|sad|angry|calm|brave|smart|clever|wise|stupid|rich|poor|young|old|new|fresh|clean|dirty|easy|hard|simple|complex|strong|weak|bright|dark|light|heavy|soft|quiet|loud|sweet|sour|bitter|important|possible|different|same|able|available|certain|clear|common|full|sure|true|false|real|right|wrong)$/.test(w)) return 'Adjective'; if (/ly$/.test(w) && !/(family|holy|jelly)$/.test(w)) return 'Adverb'; if (/(ate|ise|ize|ify)$/.test(w)) return 'Verb'; if (/(tion|sion|ment|ness|ity|ship|hood|ance|ence)$/.test(w)) return 'Noun'; if (/(able|ible|ful|less|ous|ive|ic|al|ary|ory)$/.test(w) && !/(ly)$/.test(w)) return 'Adjective'; return 'Noun'; }
 
         const CEFR_WORDS = {
             A1: new Set(('a an the and or but if so to of in on at for with from by as is am are was were be been being have has had do does did can could will would shall should may might must this that these those i you he she it we they me my your his her its our their not no yes very too also just only here there now then today tomorrow yesterday one two three four five six seven eight nine ten red blue green black white big small good bad new old hot cold warm cool fast slow happy sad angry hungry thirsty tired easy hard long short high low young rich poor clean dirty open close start stop go come get make take give see look know think want need like love help work play read write speak listen walk run sit stand buy sell pay sleep live die eat drink cat dog house car book water food time day night man woman boy girl child friend family school teacher student phone name number color word music movie game').split(/\s+/)),
@@ -601,9 +601,9 @@ let APP = {
                     `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=th&dt=t&q=${encodeURIComponent(word)}`
                     );
                 const data = await resp.json();
-                if (data && data[0] && data[0][0] && data[0][0][0]) return { thai: data[0][0][0], pos: (await fetchPOS(word)) || autoDetectPOS(word) };
+                if (data && data[0] && data[0][0] && data[0][0][0]) return { thai: data[0][0][0], pos: (await fetchPOS(word, autoDetectPOS(word))) || autoDetectPOS(word) };
             } catch (e) { console.warn('Google translate failed', e); }
-            return { thai: word, pos: (await fetchPOS(word)) || autoDetectPOS(word) };
+            return { thai: word, pos: (await fetchPOS(word, autoDetectPOS(word))) || autoDetectPOS(word) };
         }
 
         async function translateWithTyphoon(word) {
@@ -731,7 +731,7 @@ let APP = {
                 localStorage.setItem(POS_CACHE_KEY, JSON.stringify(all));
             } catch (_) {}
         }
-        async function fetchPOS(word) {
+        async function fetchPOS(word, hint = '') {
             const key = String(word || '').trim();
             if (!key) return '';
             const cached = readPOSCache(key);
@@ -744,21 +744,28 @@ let APP = {
                 }
                 if (!resp.ok) { writePOSCache(key, ''); return ''; }
                 const data = await resp.json();
-                let pos = '';
+                const found = new Set();
                 if (Array.isArray(data)) {
                     for (const entry of data) {
                         if (Array.isArray(entry && entry.meanings)) {
                             for (const m of entry.meanings) {
                                 const p = String(m && m.partOfSpeech || '').toLowerCase();
-                                if (p === 'noun') { pos = 'Noun'; break; }
-                                if (p === 'verb') { pos = 'Verb'; break; }
-                                if (p === 'adjective') { pos = 'Adjective'; break; }
-                                if (p === 'adverb') { pos = 'Adverb'; break; }
+                                if (p === 'noun') found.add('Noun');
+                                else if (p === 'verb') found.add('Verb');
+                                else if (p === 'adjective') found.add('Adjective');
+                                else if (p === 'adverb') found.add('Adverb');
                             }
                         }
-                        if (pos) break;
                     }
                 }
+                let pos = '';
+                // Prefer the heuristic hint when the dictionary supports it.
+                if (hint && found.has(hint)) pos = hint;
+                else if (found.size === 1) pos = [...found][0];
+                else if (found.has('Verb') && !found.has('Noun')) pos = 'Verb';
+                else if (found.has('Adjective') && !found.has('Noun')) pos = 'Adjective';
+                else if (found.has('Adverb') && !found.has('Noun')) pos = 'Adverb';
+                else if (found.size) pos = [...found][0];
                 writePOSCache(key, pos);
                 return pos;
             } catch (_) {
@@ -1860,7 +1867,7 @@ let APP = {
                 existing.Difficulty = autoDetectCEFR(english);
                 const ftExisting = document.getElementById('form-type');
                 existing.Type = (ftExisting && ftExisting.dataset.manual === 'true') ? (ftExisting.value || autoDetectPOS(english)) : autoDetectPOS(english);
-                fetchPOS(english).then(p => { if (p && existing) { existing.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {});
+                fetchPOS(english, autoDetectPOS(english)).then(p => { if (p && existing) { existing.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {});
                 existing.Source = document.getElementById('form-source').value || existing.Source;
                 const sn = document.getElementById('form-sourcename').value.trim();
                 if (sn) existing.SourceName = sn;
@@ -1884,14 +1891,14 @@ let APP = {
                 Difficulty: autoDetectCEFR(english),
                 Status: 'active'
             };
-            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); const ft2=document.getElementById('form-type'); w.Type = (ft2 && ft2.dataset.manual==='true') ? (ft2.value || autoDetectPOS(english)) : autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); fetchPOS(english).then(p => { if (p && w) { w.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {}); } } else {
+            if (id) { const w = APP.words.find(x => x.id === id); if (w) { Object.assign(w, data); const ft2=document.getElementById('form-type'); w.Type = (ft2 && ft2.dataset.manual==='true') ? (ft2.value || autoDetectPOS(english)) : autoDetectPOS(english); w.Difficulty = autoDetectCEFR(english); fetchPOS(english, autoDetectPOS(english)).then(p => { if (p && w) { w.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {}); } } else {
                 APP.words.push({
                 id: generateId(),
                 Color: getNextColor(),
                 Date: getTodayDate(),
                 ...data });
                 const addedWord = APP.words[APP.words.length - 1];
-                fetchPOS(english).then(p => { if (p && addedWord) { addedWord.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {});
+                fetchPOS(english, autoDetectPOS(english)).then(p => { if (p && addedWord) { addedWord.Type = p; saveToStorage(); refreshWordsTable(); } }).catch(() => {});
             }
             saveToStorage();
             autoCoverForNewSource(data.Source, data.SourceName);
@@ -1946,7 +1953,7 @@ let APP = {
                     existing.Difficulty = autoDetectCEFR(existing.English);
                     if (sourceName) existing.SourceName = sourceName;
                 } else APP
-                    .words.push({ id: generateId(), English: word, Thai: result.thai, Type: result.pos || (await fetchPOS(word)) || autoDetectPOS(word), Frequency: 1,
+                    .words.push({ id: generateId(), English: word, Thai: result.thai, Type: result.pos || (await fetchPOS(word, autoDetectPOS(word))) || autoDetectPOS(word), Frequency: 1,
                         Source: source, SourceName: sourceName, Color: getNextColor(), Date: getTodayDate(),
                         Status: 'active', AiExplanation: result.explanation || '', ExampleSentence: result.example || '',
                         Difficulty: autoDetectCEFR(word) });
